@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site Store Delivery Recorder — Jasir Contractors</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+</head>
+<body>
+  <!-- LOGIN GATE -->
+  <div class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-badge">JC</div>
+        <div>
+          <h1>Site Store Delivery Recorder</h1>
+          <p>Jasir Contractors &bull; Lari AHP &amp; Kenya Sites</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="stack-gap">
+        <div class="form-group">
+          <label for="loginRole">Account Role</label>
+          <select id="loginRole">
+            <option value="storekeeper">Storekeeper (Record &amp; View Deliveries)</option>
+            <option value="admin">Admin (Full Access, Edit, Delete, Master Lists)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="loginUser">Name / Username</label>
+          <input type="text" id="loginUser" placeholder="e.g., Storekeeper Lari or Admin" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPin">Access PIN</label>
+          <input type="password" id="loginPin" placeholder="Storekeeper: 1234 | Admin: 9999" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg full-w">Sign In to Site Store</button>
+      </form>
+      <p class="login-hint">Default PINs: Storekeeper <strong>1234</strong> &bull; Admin <strong>9999</strong></p>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div class="app-shell hidden" id="appShell">
+    <header class="app-header no-print">
+      <div class="header-inner">
+        <div class="brand" data-tab="dashboard">
+          <div class="brand-badge">JC</div>
+          <div>
+            <h1>Site Store Delivery Recorder</h1>
+            <p class="subtitle">Lari AHP &amp; Associated Site Stores &bull; Currency: KES</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <span class="role-pill" id="roleBadge">Storekeeper</span>
+          <button class="btn btn-ghost btn-sm" id="btnLogout">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tab-nav no-print" id="tabNav">
+      <div class="tab-inner">
+        <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+        <button class="tab-btn" data-tab="add">+ Record Delivery</button>
+        <button class="tab-btn" data-tab="records">Records &amp; Audit</button>
+        <button class="tab-btn" data-tab="masters">Materials &amp; Suppliers</button>
+      </div>
+    </nav>
+
+    <main class="container">
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- DASHBOARD -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Deliveries Today</span>
+            <strong class="kpi-value" id="kpiToday">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">This Week</span>
+            <strong class="kpi-value" id="kpiWeek">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">This Month</span>
+            <strong class="kpi-value" id="kpiMonth">0</strong>
+          </div>
+          <div class="kpi-card kpi-accent">
+            <span class="kpi-label">Total Recorded Value</span>
+            <strong class="kpi-value" id="kpiSpend">KES 0</strong>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Trips &amp; Quantity per Material</h2>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th class="num">Trips</th>
+                    <th class="num">Total Qty</th>
+                    <th class="num">Amount (KES)</th>
+                  </tr>
+                </thead>
+                <tbody id="dashMaterialBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Trips per Lorry Plate</h2>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Lorry Plate</th>
+                    <th>Driver / Last Material</th>
+                    <th class="num">Trips</th>
+                    <th class="num">Deliveries</th>
+                  </tr>
+                </thead>
+                <tbody id="dashLorryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Totals per Supplier</h2>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  <th class="num">Deliveries</th>
+                  <th class="num">Trips</th>
+                  <th class="num">Total Amount (KES)</th>
+                </tr>
+              </thead>
+              <tbody id="dashSupplierBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADD / EDIT DELIVERY -->
+      <section class="tab-panel" id="tab-add">
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <h2 id="formTitle">Record Material Delivery</h2>
+              <p class="muted">Capture lorry details, trip count, quantities, and delivery note / invoice photo.</p>
+            </div>
+            <button class="btn btn-outline btn-sm hidden" id="btnCancelEdit">Cancel Edit</button>
+          </div>
+
+          <form id="deliveryForm" class="stack-gap">
+            <input type="hidden" id="editId" />
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="deliveryDateTime">Date &amp; Time of Delivery *</label>
+                <input type="datetime-local" id="deliveryDateTime" required />
+              </div>
+              <div class="form-group">
+                <label for="projectSite">Project / Site Name *</label>
+                <input type="text" id="projectSite" value="Lari AHP — Block B1" required />
+              </div>
+              <div class="form-group">
+                <label for="materialType">Material Type *</label>
+                <select id="materialType" required></select>
+              </div>
+
+              <div class="form-group">
+                <label for="quantity">Quantity Delivered *</label>
+                <input type="number" id="quantity" step="0.01" min="0" required />
+              </div>
+              <div class="form-group">
+                <label for="unit">Unit *</label>
+                <select id="unit">
+                  <option value="pcs">pieces (pcs)</option>
+                  <option value="ft">feet (ft)</option>
+                  <option value="tonnes">tonnes</option>
+                  <option value="trips">trips</option>
+                  <option value="bags">bags (50kg)</option>
+                  <option value="lengths">lengths</option>
+                  <option value="m³">m³</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="trips">Number of Trips *</label>
+                <input type="number" id="trips" min="1" step="1" value="1" required />
+              </div>
+
+              <div class="form-group">
+                <label for="lorryPlate">Lorry Plate Number *</label>
+                <input type="text" id="lorryPlate" placeholder="e.g., KDJ 123A" required />
+              </div>
+              <div class="form-group">
+                <label for="driverName">Driver Name</label>
+                <input type="text" id="driverName" placeholder="e.g., Peter Kamau" />
+              </div>
+              <div class="form-group">
+                <label for="driverPhone">Driver Phone</label>
+                <input type="tel" id="driverPhone" placeholder="e.g., 0712 345 678" />
+              </div>
+
+              <div class="form-group">
+                <label for="supplierName">Supplier Name *</label>
+                <select id="supplierName" required></select>
+              </div>
+              <div class="form-group">
+                <label for="deliveryNoteNo">Delivery Note / Invoice No. *</label>
+                <input type="text" id="deliveryNoteNo" placeholder="e.g., DN-4089" required />
+              </div>
+              <div class="form-group">
+                <label for="amountKes">Amount / Total Cost (KES, optional)</label>
+                <input type="number" id="amountKes" min="0" step="1" placeholder="e.g., 45000" />
+              </div>
+
+              <div class="form-group">
+                <label for="receivedBy">Received By (Storekeeper / Foreman) *</label>
+                <input type="text" id="receivedBy" placeholder="e.g., Daniel Ndolo" required />
+              </div>
+              <div class="form-group full-2">
+                <label for="remarks">Remarks</label>
+                <input type="text" id="remarks" placeholder="e.g., half load, wet sand, broken blocks" />
+              </div>
+            </div>
+
+            <div class="upload-box">
+              <label for="docFile">Delivery Note / Invoice Photo or PDF (Camera or File)</label>
+              <input type="file" id="docFile" accept="image/*,application/pdf" capture="environment" />
+              <div class="upload-preview hidden" id="uploadPreview"></div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg" id="btnSubmitDelivery">Save Delivery Record</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- RECORDS PAGE -->
+      <section class="tab-panel" id="tab-records">
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <h2>Delivery Records &amp; Audit Log</h2>
+              <p class="muted">Click any row to inspect full details and enlarge the delivery note.</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-secondary btn-sm" id="btnExportExcel">Export Excel</button>
+              <button class="btn btn-primary btn-sm" id="btnExportPdf">Export PDF Report</button>
+            </div>
+          </div>
+
+          <div class="filters-grid">
+            <input type="text" id="searchQuery" placeholder="Search plate, supplier, material, DN no..." />
+            <select id="filterMaterial"><option value="">All Materials</option></select>
+            <input type="date" id="filterFrom" title="From Date" />
+            <input type="date" id="filterTo" title="To Date" />
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Material</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Trips</th>
+                  <th>Lorry Plate</th>
+                  <th>Supplier</th>
+                  <th>DN / Inv No.</th>
+                  <th>Proof</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="recordsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MASTER LISTS -->
+      <section class="tab-panel" id="tab-masters">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Materials Master List</h2>
+            <div class="inline-add">
+              <input type="text" id="newMaterialName" placeholder="e.g., Cabro Pavers" />
+              <select id="newMaterialUnit">
+                <option value="pcs">pcs</option>
+                <option value="tonnes">tonnes</option>
+                <option value="trips">trips</option>
+                <option value="bags">bags</option>
+                <option value="ft">ft</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="btnAddMaterial">Add</button>
+            </div>
+            <ul class="chip-list" id="materialsList"></ul>
+          </div>
+
+          <div class="card">
+            <h2>Suppliers Master List</h2>
+            <div class="inline-add">
+              <input type="text" id="newSupplierName" placeholder="e.g., Limuru Quarry Ltd" />
+              <button class="btn btn-primary btn-sm" id="btnAddSupplier">Add</button>
+            </div>
+            <ul class="chip-list" id="suppliersList"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- DETAIL / PHOTO MODAL -->
+  <div class="modal hidden" id="detailModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Delivery Details</h3>
+        <button class="btn btn-outline btn-sm" id="btnCloseModal">Close</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
